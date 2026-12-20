@@ -84,10 +84,11 @@ git -C third_party/OpenGait apply ../opengait_idworld.patch
 hf download Bugjudger/IDWorld --local-dir checkpoints
 
 # what IDWorld builds on: the official BiggerGait and FoundationGait checkpoints (2.4 GB) and DINOv2-S
-hf download opengait/OpenGait --local-dir models/OpenGait --include \
-  "CCPG/BiggerGait__DINOv2/BiggerGait__Dinov2/*" \
-  "CCGR/BiggerGait__Dinov2/BiggerGait__Dinov2_Group/*Share_2B_6G-30000.pt" \
-  "FoundationGait/CCPG/0.03B/*" "FoundationGait/CCGR-MINI/0.03B/*"
+hf download opengait/OpenGait --local-dir models/OpenGait \
+  CCPG/BiggerGait__DINOv2/BiggerGait__Dinov2/BiggerGait__SmallDINOv2_Gaitbase_84Frame30_448224_6432HPP32_NoAlign_Sep12B_WiMask-30000.pt \
+  CCGR/BiggerGait__Dinov2/BiggerGait__Dinov2_Group/BiggerGait__SmallDINOv2_Gaitbase_84Frame30_448224_6432HPP32_NoAlign_Sep12B_WiMask_Share_2B_6G-30000.pt \
+  FoundationGait/CCPG/0.03B/FoundationGait_Scaling_L1484_C4821_B1632_wd0-03000.pt \
+  FoundationGait/CCGR-MINI/0.03B/1_FoundationGait_Scaling_L1484_C4821_B3216_Stage1of1_6k_wd0-06000.pt
 hf download facebook/dinov2-small --local-dir models/dinov2-small
 ```
 
@@ -117,7 +118,7 @@ Evaluation needs only the test parts. Everything the code writes goes to `work/`
 ## Evaluation
 
 ```sh
-python stages/1_data/ccpg_cache.py test                 # CCPG only: cache the test frames once
+python stages/1_data/ccpg_cache.py test                 # CCPG only: cache the test frames once (86 GB in work/cache)
 
 python extract.py --model ccpg  --set ccpg_test         # Table 1
 python extract.py --model ccgr  --set ccgr_test         # Table 1

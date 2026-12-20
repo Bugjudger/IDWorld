@@ -17,3 +17,5 @@ tqdm==4.70.0             # OpenGait
 tensorboard==2.21.0      # OpenGait logging
 scikit-learn==1.9.0      # OpenGait evaluation
 imageio==2.37.4          # OpenGait
+lightly==1.5.26          # OpenGait (FoundationGait)
+fvcore==0.1.5.post20221221  # OpenGait
