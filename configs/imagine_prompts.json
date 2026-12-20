@@ -1,0 +1,15 @@
+{
+ "model": "Qwen-Image-2.1 + the Viggle Qwen-Image-2.1 turbo v0.3 LoRA (fused, scale 1), no CFG",
+ "denoising": "4 Euler steps, sigmas 1.0 / 0.75 / 0.5 / 0.25 + the resolution shift",
+ "resolution": "condition 256 x 128 (H x W), every target 256 x 128",
+ "sequence": "one joint sequence per frame: [prompt prefix | condition | prompt_k | target_k] for every target k, block attention mask (targets never see each other)",
+ "post": {
+  "cloth_grey": "masked by the generated silhouette (stages/1_data/build_train.py composites it onto the RGB frame)"
+ },
+ "prompts": {
+  "sil": "Turn this photo into a binary silhouette mask of the person: the person is pure white and the background is pure black.",
+  "view_side": "Show this person from the left side, in profile. Keep the same person: same face, hair, body shape and the same clothes. Full body, plain light gray background.",
+  "view_back": "Show this person from the back. Keep the same person: same face, hair, body shape and the same clothes. Full body, plain light gray background.",
+  "cloth_grey": "Keep this exact person's face, hairstyle, body shape, skin tone, and identity. Change only the clothes to a plain grey T-shirt, grey trousers and grey shoes. Keep the same pose, viewing angle and framing. Same image style and quality as the input."
+ }
+}

@@ -1,0 +1,7 @@
+# Rendering only: Qwen-Image-2.1 + the Viggle LoRA (stages/1_data/render.py). Tested versions.
+# QwenImage21Pipeline comes from diffusers installed from source at the tested commit.
+-r requirements.txt
+diffusers @ git+https://github.com/huggingface/diffusers@bdc2bea37a36038c44452811610489ea30ede229
+accelerate==1.15.0       # --lowmem (CPU offload)
+peft==0.21.0             # LoRA loading
+safetensors==0.8.0

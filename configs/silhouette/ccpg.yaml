@@ -1,0 +1,124 @@
+# Official FoundationGait 0.03B CCPG checkpoint (HF opengait/OpenGait FoundationGait/CCPG/0.03B), the CCPG silhouette teacher; = configs/foundationgait/finetune_ccpg_0.03B.yaml with our paths.
+data_cfg:
+  dataset_name: CCPG
+  dataset_root: ${IDWORLD_DATASETS}/CCPG/CCPG-sils-64_64
+  dataset_partition: ${IDWORLD_OPENGAIT}/datasets/CCPG/CCPG.json
+  data_in_use:
+  - true
+  num_workers: 1
+  remove_no_gallery: false
+  test_dataset_name: CCPG
+  cache: false
+evaluator_cfg:
+  enable_float16: true
+  restore_ckpt_strict: true
+  restore_hint: ${IDWORLD_MODELS}/OpenGait/FoundationGait/CCPG/0.03B/FoundationGait_Scaling_L1484_C4821_B1632_wd0-03000.pt
+  save_name: FoundationGait_Scaling_L1484_C4821_B1632_wd0
+  eval_func: evaluate_CCPG
+  sampler:
+    batch_shuffle: false
+    batch_size: 8
+    sample_type: all_ordered
+    frames_all_limit: 720
+  metric: euc
+  transform:
+  - type: BaseSilCuttingTransform
+loss_cfg:
+- loss_term_weight: 1.0
+  margin: 0.2
+  type: TripletLoss
+  log_prefix: triplet
+- loss_term_weight: 1.0
+  scale: 16
+  type: CrossEntropyLoss
+  log_prefix: softmax
+  log_accuracy: true
+model_cfg:
+  model: FoundationGait_Scaling_Finetune
+  crop_list:
+  - 8
+  - 4
+  - 2
+  - 1
+  - 8
+  - 4
+  - 2
+  - 1
+  Backbone:
+    mode: p3d
+    in_channels: 1
+    layers:
+    - 1
+    - 4
+    - 8
+    - 4
+    channels:
+    - 64
+    - 128
+    - 256
+    - 512
+  bin_num:
+  - 16
+  - 8
+  - 4
+  - 2
+  - 1
+  parts_num: 31
+  SeparateFCs:
+    in_channels: 512
+    out_channels: 256
+    parts_num: 31
+  SeparateBNNecks:
+    class_num: 100
+    in_channels: 256
+    parts_num: 31
+  backbone_lr:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.001
+  - 0.005
+  projector_lr: 0.01
+optimizer_cfg:
+  lr: 0.1
+  momentum: 0.9
+  solver: SGD
+  weight_decay: 0.0
+scheduler_cfg:
+  gamma: 0.1
+  milestones:
+  - 2000
+  scheduler: MultiStepLR
+trainer_cfg:
+  find_unused_parameters: true
+  enable_float16: true
+  fix_BN: false
+  log_iter: 100
+  with_test: true
+  restore_ckpt_strict: false
+  restore_hint: xxx
+  optimizer_reset: true
+  scheduler_reset: true
+  save_iter: 1000
+  save_name: FoundationGait_Scaling_L1484_C4821_B1632_wd0
+  sync_BN: true
+  total_iter: 3000
+  sampler:
+    batch_shuffle: true
+    batch_size:
+    - 16
+    - 32
+    frames_num_fixed: 30
+    sample_type: fixed_ordered
+    frames_skip_num: 4
+    type: TripletSampler
+  transform:
+  - type: Compose
+    trf_cfg:
+    - type: RandomPerspective
+      prob: 0.2
+    - type: BaseSilCuttingTransform
+    - type: RandomHorizontalFlip
+      prob: 0.2
+    - type: RandomRotate
+      prob: 0.2

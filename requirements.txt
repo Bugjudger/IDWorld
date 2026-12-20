@@ -1,0 +1,19 @@
+# IDWorld: evaluation and training (including OpenGait). Python 3.11; the versions below are the tested ones.
+# Install PyTorch for your CUDA first (https://pytorch.org/get-started/locally/), then: pip install -r requirements.txt
+# Rendering the training frames (stages/1_data/render.py) also needs requirements-render.txt.
+torch==2.12.1
+torchvision==0.27.1
+numpy==2.4.6
+opencv-python==5.0.0.93
+pillow==12.2.0
+einops==0.8.2
+pyyaml==6.0.3            # OpenGait configs
+h5py==3.16.0             # CCVID (h5 release)
+transformers==5.17.0     # DINOv2-S, BiRefNet_lite
+timm==1.0.28             # BiRefNet_lite
+kornia==0.8.3            # OpenGait, BiRefNet_lite
+ultralytics==8.4.121     # YOLO11x-pose (head crops, stages/1_data/head_crops.py)
+tqdm==4.70.0             # OpenGait
+tensorboard==2.21.0      # OpenGait logging
+scikit-learn==1.9.0      # OpenGait evaluation
+imageio==2.37.4          # OpenGait
