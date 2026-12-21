@@ -135,6 +135,9 @@ python evaluate.py                                      # prints Tables 1-4
 `evaluate.py` fuses them with the condition table and prints the numbers; a test set without features is skipped.
 To split one set over several GPUs, add `--shard 0 --nshards 4` ... `--shard 3 --nshards 4`.
 
+With the released weights this prints exactly the numbers of the table above. The seven extractions together take about
+4 hours on one GPU; they can run at the same time, each needs 7 to 13 GB of GPU memory.
+
 ## Training
 
 Training has five steps. The same code and hyper-parameters are used for CCPG, CCGR-MINI and MEVID; `<dataset>` is
