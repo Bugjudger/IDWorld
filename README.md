@@ -1,6 +1,6 @@
 # IDWorld: Recognizing People in an Imagined Latent World
 
-Dingqiang Ye, Kartik Narayan, Vishal M. Patel
+[Dingqiang Ye](https://bugjudger.github.io/), [Kartik Narayan](https://kartik-3004.github.io/portfolio/), [Vishal M. Patel](https://engineering.jhu.edu/faculty/vishal-patel/)
 
 **Official Implementation**
 
@@ -60,7 +60,11 @@ At test time only steps 2 and 3 run. No image is rendered.
 The code uses shorter names: the RGB recognizer is the `student`, a condition expert is a `teacher`, and the imagination
 head is the `imaginer`. The five conditions are `sil`, `head`, `view_side`, `view_back`, and `cloth_grey_bg`.
 
-## Installation
+## Evaluate the Released Models
+
+Four steps, in this order.
+
+### 1. Install
 
 ```sh
 git clone https://github.com/Bugjudger/IDWorld.git
@@ -77,7 +81,7 @@ git -C third_party/OpenGait checkout $(cat third_party/OPENGAIT_COMMIT)
 git -C third_party/OpenGait apply ../opengait_idworld.patch
 ```
 
-## Checkpoints
+### 2. Download the checkpoints
 
 ```sh
 # IDWorld: imagination heads, condition heads, condition experts, MEVID RGB recognizer (5.1 GB)
@@ -99,7 +103,7 @@ hf download facebook/dinov2-small --local-dir models/dinov2-small
 | `checkpoints/students/mevid.pt` | the RGB recognizer of MEVID (CCPG and CCGR-MINI use the official BiggerGait) |
 | `configs/condition_tables.json` | the two condition tables (in this repository) |
 
-## Data
+### 3. Prepare the data
 
 Put the datasets into `datasets/` (or point `IDWORLD_DATASETS` to another folder):
 
@@ -115,11 +119,13 @@ datasets/
 
 Evaluation needs only the test parts. Everything the code writes goes to `work/` (or `IDWORLD_WORK`).
 
-## Evaluation
+### 4. Extract the features, then evaluate
 
 ```sh
-python stages/1_data/ccpg_cache.py test                 # CCPG only: cache the test frames once (86 GB in work/cache)
+# 4.1  CCPG only: cache the test frames once (86 GB in work/cache)
+python stages/1_data/ccpg_cache.py test
 
+# 4.2  one forward pass per sequence: the original feature and the five imagined ones -> work/feats
 python extract.py --model ccpg  --set ccpg_test         # Table 1
 python extract.py --model ccgr  --set ccgr_test         # Table 1
 python extract.py --model ccgr  --set ccpg_test         # Table 2
@@ -128,84 +134,177 @@ python extract.py --model ccgr  --set sustech_test      # Table 2
 python extract.py --model ccgr  --set ccvid_test        # Table 3
 python extract.py --model mevid --set mevid_test        # Table 4
 
-python evaluate.py                                      # prints Tables 1-4
+# 4.3  fuse the features with the condition table and print Tables 1-4
+python evaluate.py
 ```
 
-`extract.py` runs the model once per sequence and saves the original and the five imagined features.
-`evaluate.py` fuses them with the condition table and prints the numbers; a test set without features is skipped.
-To split one set over several GPUs, add `--shard 0 --nshards 4` ... `--shard 3 --nshards 4`.
+- With the released weights, 4.3 prints exactly the numbers of the table in [Results](#results).
+- The seven commands of 4.2 are independent. They can run at the same time; each needs 7 to 13 GB of GPU memory, and
+  together they take about 4 hours on one GPU. To split one set over several GPUs, add `--shard 0 --nshards 4` ...
+  `--shard 3 --nshards 4`.
+- `evaluate.py` skips a test set that has no features yet.
 
-With the released weights this prints exactly the numbers of the table above. The seven extractions together take about
-4 hours on one GPU; they can run at the same time, each needs 7 to 13 GB of GPU memory.
+## Train IDWorld from Scratch
 
-## Training
+Training has five steps, followed by the evaluation. **Each step needs the outputs of the steps before it**, so run
+them in this order:
 
-Training has five steps. The same code and hyper-parameters are used for CCPG, CCGR-MINI and MEVID; `<dataset>` is
-`ccpg`, `ccgr` or `mevid`. One GPU with 80 GB is enough for every step.
+| Step | What it produces | Needs | Script folder |
+|---|---|---|---|
+| 1 | training frames, rendered under the five conditions | the datasets | `stages/1_data` |
+| 2 | the RGB recognizer | step 1 | `stages/2_student` |
+| 3 | one condition expert per condition | steps 1 and 2 | `stages/3_teachers` |
+| 4 | the imagination head | steps 1, 2 and 3 | `stages/4_imagination_head` |
+| 5 | the condition heads and the condition tables | steps 1 to 4 | `stages/5_condition_table` |
+| 6 | Tables 1-4 with your own models | steps 2 to 5 | `extract.py`, `evaluate.py` |
 
-**Step 1. Generate the data.** An image editor ([Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) with the
+```
+1 data ──► 2 RGB recognizer ──► 3 condition experts ──► 4 imagination head ──► 5 condition heads + tables ──► 6 evaluation
+```
+
+The same code and hyper-parameters are used for the three training sets. Below, `<dataset>` is `ccpg`, `ccgr` or
+`mevid`; run a command with `<dataset>` once for each of them. One GPU with 80 GB is enough for every step.
+
+Before you start: a file in `checkpoints/` is always preferred over one you train, so move the downloaded `idworld/`,
+`teachers/` and `students/` folders away (keep `MaskBranch_vits14.pt`).
+
+### Step 1. Generate the data
+
+An image editor ([Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) with the
 [Viggle turbo LoRA](https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo)) renders 8 frames of every training
-sequence as a silhouette, from the side, from the back, and in a plain gray outfit. The head close-up is a crop around
-the face keypoints.
+sequence under the conditions. This step also needs `pip install -r requirements-render.txt`, `models/Qwen-Image-2.1`,
+`models/Viggle-Qwen-Image-2.1-turbo`, `models/BiRefNet_lite`
+([ZhengPeng7/BiRefNet_lite](https://huggingface.co/ZhengPeng7/BiRefNet_lite)) and `models/yolo11x-pose.pt`
+([Ultralytics](https://docs.ultralytics.com/tasks/pose/)).
+
+**1.1 Pick 8 frames of every training sequence.** Writes the editor inputs to `work/items/`.
 
 ```sh
-pip install -r requirements-render.txt
-# 1) pick the frames
-python stages/1_data/ccpg_cache.py train && python stages/1_data/ccpg_visible.py && python stages/1_data/ccpg_visible.py --merge
+# CCPG: cache the training frames (about 85 GB), keep the frames where the person is visible, pick 8 of them
+python stages/1_data/ccpg_cache.py train
+python stages/1_data/ccpg_visible.py && python stages/1_data/ccpg_visible.py --merge
 python stages/1_data/ccpg_items.py
-python stages/1_data/ccgr_cache.py && python stages/1_data/ccgr_items.py
+# CCGR-MINI: cache 30 frames of every tracklet, pick 8 of them
+python stages/1_data/ccgr_cache.py
+python stages/1_data/ccgr_items.py
+# MEVID: pick 8 frames of every tracklet
 python stages/1_data/mevid_items.py
-# 2) render them (about 3 frames/s per GPU; --rank r --nworkers n splits the work)
-python stages/1_data/render.py --name ccpg              # also: ccgrtrain, mevidtrain
-# 3) build the training sets
-python stages/1_data/build_train.py --dataset <dataset>
-python stages/1_data/head_crops.py  --dataset <dataset>
-python stages/1_data/silhouettes.py --dataset mevid     # MEVID has no official silhouettes
 ```
 
-This step also needs `models/Qwen-Image-2.1`, `models/Viggle-Qwen-Image-2.1-turbo`,
-`models/BiRefNet_lite` ([ZhengPeng7/BiRefNet_lite](https://huggingface.co/ZhengPeng7/BiRefNet_lite)) and
-`models/yolo11x-pose.pt` ([Ultralytics](https://docs.ultralytics.com/tasks/pose/)).
-
-**Step 2. Train the RGB recognizer.** CCPG and CCGR-MINI use the official BiggerGait checkpoints, so only MEVID is
-trained (30k iterations). This comes before the condition experts because three of them start from it.
+**1.2 Render the picked frames** as a silhouette, from the side, from the back, and in a plain gray outfit. Reads
+`work/items/`, writes `work/renders/`. About 3 frames/s per GPU; `--rank r --nworkers n` splits the work over n GPUs.
 
 ```sh
-bash stages/2_student/train.sh mevid
+python stages/1_data/render.py --name ccpg
+python stages/1_data/render.py --name ccgrtrain
+python stages/1_data/render.py --name mevidtrain
 ```
 
-**Step 3. Train the condition experts.** One expert per condition and dataset. The side-view, back-view and gray-outfit
-experts are the RGB recognizer fine-tuned on the renders (8k iterations). The head expert is trained from DINOv2-S on
-the head crops (20k iterations). The silhouette expert is FoundationGait: the official checkpoints for CCPG and
-CCGR-MINI, fine-tuned here for MEVID (3k iterations).
+**1.3 Build the training sets.** Reads `work/renders/`, writes one folder per condition to `work/data/<dataset>/`.
 
 ```sh
-for c in view_side view_back cloth_grey_bg head; do bash stages/3_teachers/train.sh <dataset> $c; done
-bash stages/3_teachers/train.sh mevid sil
+python stages/1_data/build_train.py --dataset <dataset>     # rgb, sil, view_side, view_back, cloth_grey_bg
 ```
 
-**Step 4. Train the imagination head.** The RGB recognizer and the experts are frozen. 10k steps, 2 to 3 hours.
+**1.4 Crop the heads** around the face keypoints (after 1.3). Writes `work/data/<dataset>/head`.
 
 ```sh
-python stages/4_imagination_head/train.py --dataset <dataset>      # -> work/imaginer/<dataset>/10000.pt
+python stages/1_data/head_crops.py --dataset <dataset>
 ```
 
-**Step 5. Train the condition heads and fit the condition table.** The heads are linear and train in minutes. The two
-tables (one for gait, one for video) are fit on training identities by coordinate ascent, starting from the predefined
-table `configs/condition_table_init.json`; this takes about 5 minutes.
+**1.5 Make silhouettes for MEVID** (after 1.3). CCPG and CCGR-MINI come with official silhouettes; MEVID has none.
 
 ```sh
-python stages/5_condition_table/features.py && python stages/5_condition_table/heads.py
-for s in ccgr_train ccpg_train mevid_train; do python extract.py --model ccgr --set $s --ckpt work/imaginer/ccgr/10000.pt; done
-python stages/5_condition_table/fit.py                             # -> work/condition_tables.json
+python stages/1_data/silhouettes.py --dataset mevid
 ```
 
-**Evaluate your models.** `python stages/export_checkpoints.py` collects the new weights into `checkpoints/`. Then run
-the commands of [Evaluation](#evaluation) with `python evaluate.py --tables work/condition_tables.json`. A file in
-`checkpoints/` is always preferred over one in `work/`, so move the downloaded `idworld/`, `teachers/` and `students/`
-folders away before you train.
+### Step 2. Train the RGB recognizer
 
-More details on every step are in [docs/METHOD.md](docs/METHOD.md).
+Needs step 1. CCPG and CCGR-MINI use the official BiggerGait checkpoints, so only MEVID is trained: BiggerGait from
+DINOv2-S, 30k iterations. Writes the checkpoint to `work/opengait/output/`.
+
+```sh
+bash stages/2_student/train.sh mevid [gpu]
+```
+
+This step comes before the condition experts because three of them are fine-tuned from the RGB recognizer.
+
+### Step 3. Train the condition experts
+
+Needs steps 1 and 2. One expert per condition and dataset; they are independent and can train at the same time, one GPU
+each. Writes the checkpoints to `work/opengait/output/`.
+
+**3.1 Side view, back view, gray outfit:** the RGB recognizer of step 2, fine-tuned on the renders. 8k iterations,
+1 to 2 hours each.
+
+```sh
+bash stages/3_teachers/train.sh <dataset> view_side [gpu]
+bash stages/3_teachers/train.sh <dataset> view_back [gpu]
+bash stages/3_teachers/train.sh <dataset> cloth_grey_bg [gpu]
+```
+
+**3.2 Head close-up:** BiggerGait from DINOv2-S on the head crops. 20k iterations, about 3 hours.
+
+```sh
+bash stages/3_teachers/train.sh <dataset> head [gpu]
+```
+
+**3.3 Silhouette:** FoundationGait. CCPG and CCGR-MINI use the official checkpoints; MEVID is fine-tuned here from the
+official pre-training checkpoint (`FoundationGait/pretraining/0.03B/` of `opengait/OpenGait`). 3k iterations, about
+4.5 hours.
+
+```sh
+bash stages/3_teachers/train.sh mevid sil [gpu]
+```
+
+### Step 4. Train the imagination head
+
+Needs steps 1 to 3. The RGB recognizer and the five experts are frozen; the imagination head learns to predict the
+experts' early feature maps from the RGB tokens. 10k steps, 1.5 to 3 hours. Writes `work/imaginer/<dataset>/10000.pt`.
+
+```sh
+python stages/4_imagination_head/train.py --dataset <dataset>
+```
+
+### Step 5. Train the condition heads and fit the condition tables
+
+Needs steps 1 to 4.
+
+**5.1 Condition heads** (camera elevation, walking direction, outfit): three linear heads on the features of the RGB
+recognizer. Minutes. Writes `work/condition_heads_<dataset>.pt`.
+
+```sh
+python stages/5_condition_table/features.py
+python stages/5_condition_table/heads.py
+```
+
+**5.2 Features of the training identities**, from the CCGR-MINI model of step 4. Writes `work/feats/`.
+
+```sh
+python extract.py --model ccgr --set ccgr_train  --ckpt work/imaginer/ccgr/10000.pt
+python extract.py --model ccgr --set ccpg_train  --ckpt work/imaginer/ccgr/10000.pt
+python extract.py --model ccgr --set mevid_train --ckpt work/imaginer/ccgr/10000.pt
+```
+
+**5.3 Fit the two condition tables** (one for gait, one for video) on these features and the heads of 5.1: coordinate
+ascent from the predefined table `configs/condition_table_init.json`. About 5 minutes. Writes
+`work/condition_tables.json`.
+
+```sh
+python stages/5_condition_table/fit.py
+```
+
+### Step 6. Evaluate your models
+
+Needs steps 2 to 5.
+
+```sh
+python stages/export_checkpoints.py                         # 6.1  collect your weights into checkpoints/
+# 6.2  the commands 4.1 and 4.2 of "Evaluate the Released Models"
+python evaluate.py --tables work/condition_tables.json      # 6.3  Tables 1-4 with your condition tables
+```
+
+Every recipe (frames, losses, schedules, protocols) is described in [docs/METHOD.md](docs/METHOD.md).
 
 ## Use in Your Own Code
 
