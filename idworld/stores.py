@@ -51,7 +51,9 @@ def build(model, set_name, feats_dir=FEATS, out_dir=STORES):
     """-> <out_dir>/<model>_<set_name>.pt"""
     pos, E = load_embeddings(model, set_name, feats_dir)
     ds, split = set_name.rsplit('_', 1)
-    seqs = [s for s in sequences(set_name) if s['key'] in pos]
+    seqs = sequences(set_name)
+    missing = sum(s['key'] not in pos for s in seqs)
+    assert not missing, f'{model} on {set_name}: {missing} of {len(seqs)} sequences have no embeddings yet (run every shard of extract.py)'
     ix = torch.tensor([pos[s['key']] for s in seqs])
     E = {m: v[ix] for m, v in E.items()}
     if ds in ('ccpg', 'casiab', 'sustech'):  # gait protocols
